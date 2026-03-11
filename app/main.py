@@ -2,17 +2,37 @@ import sys
 import os
 import subprocess # run external programs
 import shlex
-
+import readline # Added for Tab Autocompletion
 
 def main():
     
+    # --- Autocompletion Setup ---
+    # List of builtins with a trailing space as requested
+    builtins_list = ["echo ", "exit ", "type ", "pwd ", "cd "]
+
+    def completer(text, state):
+        # Find all builtins that start with the text the user typed
+        options = [b for b in builtins_list if b.startswith(text)]
+        if state < len(options):
+            return options[state]
+        else:
+            return None
+
+    # Configure readline to use our completer function
+    readline.set_completer(completer)
+    # On macOS, the library might be 'libedit', so we handle the binding accordingly
+    if 'libedit' in readline.__doc__:
+        readline.parse_and_bind("bind ^I rl_complete")
+    else:
+        readline.parse_and_bind("tab: complete")
+    # ----------------------------
+    
     while True:
-        sys.stdout.write("$ ")
-        
-        command = input()
-        
-        # Split the command into parts to handle arguments
-        #command_parts = command.split()
+        # readline handles the prompt and input automatically
+        try:
+            command = input("$ ")
+        except EOFError:
+            break
         
         # 2. Use shlex.split instead of command.split()
         # This preserves spaces inside ' ' and ignores empty quotes ''
