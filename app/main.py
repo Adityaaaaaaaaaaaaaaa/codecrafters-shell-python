@@ -7,7 +7,8 @@ import readline
 def main():
     
     # --- Autocompletion Setup ---
-    builtins_list = ["echo", "exit", "type", "pwd", "cd"]
+    # Added "history" to the builtins list
+    builtins_list = ["echo", "exit", "type", "pwd", "cd", "history"]
 
     def execute_builtin(cmd, args, out_target, err_target, builtins_list):
         """Helper to run builtins with specific targets for redirection/pipes"""
@@ -44,6 +45,13 @@ def main():
                         break
                 if not found:
                     print(f"{cmd_to_check}: not found", file=err_target)
+            out_target.flush()
+        elif cmd == "history":
+            # Fetch and display the command history from the readline buffer
+            for i in range(1, readline.get_current_history_length() + 1):
+                history_item = readline.get_history_item(i)
+                # Format with right-aligned index
+                print(f"{i:>5}  {history_item}", file=out_target)
             out_target.flush()
 
     def completer(text, state):
