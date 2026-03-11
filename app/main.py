@@ -18,8 +18,10 @@ def main():
             # shlex.split() already handles backslashes correctly based on quoting rules.
             output = " ".join(args)
             print(output, file=out_target)
+            out_target.flush() # Ensure data is sent through the pipe
         elif cmd == "pwd":
             print(os.getcwd(), file=out_target)
+            out_target.flush()
         elif cmd == "cd":
             path = args[0] if args else os.path.expanduser("~")
             if path == "~": path = os.path.expanduser("~")
@@ -42,6 +44,7 @@ def main():
                         break
                 if not found:
                     print(f"{cmd_to_check}: not found", file=err_target)
+            out_target.flush()
 
     def completer(text, state):
         line = readline.get_line_buffer()
@@ -140,7 +143,7 @@ def main():
         # --- Pipeline Handling ---
         if "|" in command:
             cmd_segments = [s.strip() for s in command.split("|")]
-            prev_stdout = None
+            prev_stdin = None
             processes = []
 
             try:
@@ -151,41 +154,46 @@ def main():
                     cmd_name = parts[0]
                     cmd_args = parts[1:]
                     
-                    # Determine stdout target: pipe if not the last command
+                    # Create pipe if not the last command
                     if i < len(cmd_segments) - 1:
                         r, w = os.pipe()
-                        current_stdout = w
                     else:
-                        current_stdout = sys.stdout
-                        r = None
+                        r, w = None, None
 
                     # Execution logic
                     if cmd_name in builtins_list:
-                        # For builtins, we use fdopen to write to the pipe
-                        if current_stdout == sys.stdout:
-                            execute_builtin(cmd_name, cmd_args, sys.stdout, sys.stderr, builtins_list)
+                        # Builtin Output Target
+                        if w is not None:
+                            target = os.fdopen(w, 'w')
                         else:
-                            with os.fdopen(current_stdout, 'w') as pipe_write:
-                                execute_builtin(cmd_name, cmd_args, pipe_write, sys.stderr, builtins_list)
+                            target = sys.stdout
+                        
+                        execute_builtin(cmd_name, cmd_args, target, sys.stderr, builtins_list)
+                        
+                        # Close target if it's a pipe to signal EOF to the next command
+                        if w is not None:
+                            target.close()
                     else:
-                        # For external commands
-                        stdin_source = prev_stdout if prev_stdout else None
-                        proc = subprocess.Popen(parts, stdin=stdin_source, stdout=current_stdout)
+                        # External Output Target
+                        stdout_target = w if w is not None else sys.stdout
+                        stdin_source = prev_stdin if prev_stdin else None
+                        
+                        proc = subprocess.Popen(parts, stdin=stdin_source, stdout=stdout_target)
                         processes.append(proc)
+                        
+                        # Close the write-end in parent; child has its own copy
+                        if w is not None:
+                            os.close(w)
                     
-                    # Close the write end in the parent after giving it to the child
-                    if i < len(cmd_segments) - 1:
-                        os.close(w)
+                    # Clean up the previous command's read-end
+                    if prev_stdin:
+                        prev_stdin.close()
                     
-                    # Close the previous read end after the child has it
-                    if prev_stdout:
-                        prev_stdout.close()
-                    
-                    # The next command's stdin is the current pipe's read end
+                    # Set up stdin for the next command in the chain
                     if r is not None:
-                        prev_stdout = os.fdopen(r, 'r')
+                        prev_stdin = os.fdopen(r, 'r')
                     else:
-                        prev_stdout = None
+                        prev_stdin = None
 
                 # Wait for all external processes to finish
                 for p in processes:
