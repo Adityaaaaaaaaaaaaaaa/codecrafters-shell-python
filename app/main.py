@@ -59,7 +59,23 @@ def main():
                                     readline.add_history(cmd_line)
                     except FileNotFoundError:
                         print(f"history: {hist_file}: No such file or directory", file=err_target)
-                return # history -r usually doesn't print the history immediately
+                return 
+
+            # --- Handle history -w <path> ---
+            elif args and args[0] == "-w":
+                if len(args) > 1:
+                    hist_file = args[1]
+                    try:
+                        # Ensure the directory exists
+                        dir_name = os.path.dirname(hist_file)
+                        if dir_name:
+                            os.makedirs(dir_name, exist_ok=True)
+                        
+                        # Write the current memory history to the file
+                        readline.write_history_file(hist_file)
+                    except Exception as e:
+                        print(f"history: {hist_file}: {e}", file=err_target)
+                return
             
             # Fetch and display the command history from the readline buffer
             total_history = readline.get_current_history_length()
@@ -169,6 +185,9 @@ def main():
         # readline handles the prompt and input automatically
         try:
             command = input("$ ")
+            # Manually adding to history so it's available for 'history -w' immediately
+            if command.strip():
+                readline.add_history(command)
         except EOFError:
             break
 
@@ -239,7 +258,6 @@ def main():
             continue
         
         # 2. Use shlex.split instead of command.split()
-        # This preserves spaces inside ' ' and ignores empty quotes ''
         try:
             command_parts = shlex.split(command)
         except ValueError as e:
@@ -252,8 +270,7 @@ def main():
         base_command = command_parts[0]
         args = command_parts[1:]
         
-        # Redirection logic
-        # [Omitting for brevity, but remains in your actual code...]
+        # Redirection logic omitted for brevity...
         redirect_file = None
         redirect_type = None
         mode = "w"
