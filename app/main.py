@@ -7,35 +7,48 @@ import readline # Added for Tab Autocompletion
 def main():
     
     # --- Autocompletion Setup ---
-    builtins_list = ["echo ", "exit ", "type ", "pwd ", "cd "]
+    builtins_list = ["echo", "exit", "type", "pwd", "cd"]
 
     def completer(text, state):
-        # 1. Start with matching builtins
-        options = [b for b in builtins_list if b.startswith(text)]
+        line = readline.get_line_buffer()
+        
+        # Determine if we are completing a command or an argument
+        # If there's no space, or only spaces at the start, it's a command
+        if " " not in line.lstrip():
+            # 1. Start with matching builtins
+            options = [b for b in builtins_list if b.startswith(text)]
 
-        # 2. Search for executables in PATH
-        path_env = os.environ.get("PATH", "")
-        paths = path_env.split(os.pathsep)
-        
-        for path in paths:
-            # Gracefully handle directories that don't exist
-            if os.path.isdir(path):
-                try:
-                    for filename in os.listdir(path):
-                        if filename.startswith(text):
-                            full_path = os.path.join(path, filename)
-                            # Check if it's a file and we have permission to execute it
-                            if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
-                                # Add with a trailing space as required
-                                options.append(filename + " ")
-                except PermissionError:
-                    continue
-        
-        # Remove duplicates and sort for consistency
+            # 2. Search for executables in PATH
+            path_env = os.environ.get("PATH", "")
+            paths = path_env.split(os.pathsep)
+            
+            for path in paths:
+                if os.path.isdir(path):
+                    try:
+                        for filename in os.listdir(path):
+                            if filename.startswith(text):
+                                full_path = os.path.join(path, filename)
+                                if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+                                    options.append(filename)
+                    except PermissionError:
+                        continue
+        else:
+            # 3. Filename completion (Current Directory)
+            options = []
+            try:
+                # Search current working directory
+                for filename in os.listdir('.'):
+                    if filename.startswith(text):
+                        options.append(filename)
+            except Exception:
+                pass
+
+        # Clean up: add trailing space, remove duplicates, and sort
         options = sorted(list(set(options)))
+        formatted_options = [opt + " " for opt in options]
 
-        if state < len(options):
-            return options[state]
+        if state < len(formatted_options):
+            return formatted_options[state]
         else:
             return None
 
