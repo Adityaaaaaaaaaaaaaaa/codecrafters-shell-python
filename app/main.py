@@ -7,6 +7,20 @@ import readline
 # Keep track of where the session history started
 session_start_index = 0
 
+def save_history():
+    """Helper to save the current memory history to the HISTFILE if it exists"""
+    hist_file_env = os.environ.get("HISTFILE")
+    if hist_file_env:
+        try:
+            # Ensure the directory exists
+            dir_name = os.path.dirname(hist_file_env)
+            if dir_name:
+                os.makedirs(dir_name, exist_ok=True)
+            # Write the current memory history to the file
+            readline.write_history_file(hist_file_env)
+        except Exception:
+            pass
+
 def main():
     global session_start_index
     
@@ -29,6 +43,8 @@ def main():
         """Helper to run builtins with specific targets for redirection/pipes"""
         global session_start_index
         if cmd == "exit":
+            # Save history before exiting
+            save_history()
             sys.exit(0)
         elif cmd == "echo":
             # REVISION: Removed manual .replace("\\n", "\n")
@@ -223,6 +239,8 @@ def main():
             command = input("$ ")
             # REVISION: Removed manual add_history because input() already adds it.
         except EOFError:
+            # Save history on Ctrl+D
+            save_history()
             break
 
         if not command.strip():
