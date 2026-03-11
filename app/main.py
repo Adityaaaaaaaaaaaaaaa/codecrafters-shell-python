@@ -24,10 +24,13 @@ def main():
         elif command.startswith("echo "):
             print(command[5:]) #print whatever the fuck is after echo<space>
             
+        elif command == "pwd":
+            print(os.getcwd())
+            
         elif command.startswith("type "):
             type_command = command[5:].strip() #whatever the fuck is after type<space>
 
-            builtins = ["echo", "exit", "type"] # Check if the specific command is a built-in
+            builtins = ["echo", "exit", "type", "pwd"] # Check if the specific command is a built-in
 
             if type_command in builtins:
                 print(f"{type_command} is a shell builtin")
