@@ -5,6 +5,7 @@ import shlex
 import readline
 
 # Keep track of where the session history started
+# Note: At startup, if no history is loaded, this is 0.
 session_start_index = readline.get_current_history_length()
 
 def main():
@@ -210,9 +211,7 @@ def main():
         # readline handles the prompt and input automatically
         try:
             command = input("$ ")
-            # Manually add to history so it's visible to history -a
-            if command.strip():
-                readline.add_history(command)
+            # REVISION: Removed manual add_history because input() already adds it.
         except EOFError:
             break
 
