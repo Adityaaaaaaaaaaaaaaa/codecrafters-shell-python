@@ -36,31 +36,23 @@ def main():
             # 3. Filename completion (Current or Nested Directory)
             options = []
             
-            # Fix: Better handling of directory/prefix split
+            # Use rfind to split the text at the last / character
             if "/" in text:
-                if text.endswith("/"):
-                    search_dir = text
-                    prefix = ""
-                else:
-                    search_dir = os.path.dirname(text)
-                    prefix = os.path.basename(text)
+                last_slash_idx = text.rfind("/")
+                directory_part = text[:last_slash_idx + 1] # e.g., "path/to/"
+                prefix = text[last_slash_idx + 1:]        # e.g., "f"
+                search_dir = directory_part
             else:
-                search_dir = "."
+                directory_part = ""
                 prefix = text
+                search_dir = "."
 
             try:
                 if os.path.isdir(search_dir):
                     for filename in os.listdir(search_dir):
                         if filename.startswith(prefix):
-                            # Ensure we join the search path and filename correctly
-                            # If search_dir is '.', we just want the filename
-                            if search_dir == ".":
-                                options.append(filename)
-                            else:
-                                # Reconstruct path: directory + slash + filename
-                                # Using a simple join to avoid double slashes or missing ones
-                                path_to_add = os.path.join(search_dir, filename)
-                                options.append(path_to_add)
+                            # Combine the directory part with the matching filename
+                            options.append(directory_part + filename)
             except Exception:
                 pass
 
