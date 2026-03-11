@@ -139,44 +139,58 @@ def main():
 
         # --- Pipeline Handling ---
         if "|" in command:
-            parts = command.split("|", 1)
-            left_parts = shlex.split(parts[0].strip())
-            right_parts = shlex.split(parts[1].strip())
-
-            left_cmd = left_parts[0]
-            left_args = left_parts[1:]
-            right_cmd = right_parts[0]
-            right_args = right_parts[1:]
+            cmd_segments = [s.strip() for s in command.split("|")]
+            prev_stdout = None
+            processes = []
 
             try:
-                # Use a Pipe to connect them
-                r, w = os.pipe()
-                
-                # EXECUTE LEFT SIDE
-                if left_cmd in builtins_list:
-                    # Run builtin and write to the pipe
-                    with os.fdopen(w, 'w') as pipe_write:
-                        execute_builtin(left_cmd, left_args, pipe_write, sys.stderr, builtins_list)
-                    # For builtins, we don't need a process handle
-                    p1_stdout = os.fdopen(r, 'r')
-                else:
-                    # Run external process
-                    p1 = subprocess.Popen(left_parts, stdout=w)
-                    os.close(w)
-                    p1_stdout = os.fdopen(r, 'r')
-
-                # EXECUTE RIGHT SIDE
-                if right_cmd in builtins_list:
-                    # Builtin as a sink (like 'type')
-                    # We usually don't need the stdin for 'type', but we must consume p1's output
-                    execute_builtin(right_cmd, right_args, sys.stdout, sys.stderr, builtins_list)
-                    p1_stdout.close()
-                else:
-                    # External process as sink
-                    p2 = subprocess.Popen(right_parts, stdin=p1_stdout)
-                    p1_stdout.close()
-                    p2.wait()
+                for i, segment in enumerate(cmd_segments):
+                    parts = shlex.split(segment)
+                    if not parts: continue
                     
+                    cmd_name = parts[0]
+                    cmd_args = parts[1:]
+                    
+                    # Determine stdout target: pipe if not the last command
+                    if i < len(cmd_segments) - 1:
+                        r, w = os.pipe()
+                        current_stdout = w
+                    else:
+                        current_stdout = sys.stdout
+                        r = None
+
+                    # Execution logic
+                    if cmd_name in builtins_list:
+                        # For builtins, we use fdopen to write to the pipe
+                        if current_stdout == sys.stdout:
+                            execute_builtin(cmd_name, cmd_args, sys.stdout, sys.stderr, builtins_list)
+                        else:
+                            with os.fdopen(current_stdout, 'w') as pipe_write:
+                                execute_builtin(cmd_name, cmd_args, pipe_write, sys.stderr, builtins_list)
+                    else:
+                        # For external commands
+                        stdin_source = prev_stdout if prev_stdout else None
+                        proc = subprocess.Popen(parts, stdin=stdin_source, stdout=current_stdout)
+                        processes.append(proc)
+                    
+                    # Close the write end in the parent after giving it to the child
+                    if i < len(cmd_segments) - 1:
+                        os.close(w)
+                    
+                    # Close the previous read end after the child has it
+                    if prev_stdout:
+                        prev_stdout.close()
+                    
+                    # The next command's stdin is the current pipe's read end
+                    if r is not None:
+                        prev_stdout = os.fdopen(r, 'r')
+                    else:
+                        prev_stdout = None
+
+                # Wait for all external processes to finish
+                for p in processes:
+                    p.wait()
+
             except Exception as e:
                 print(f"shell: {e}")
             continue
