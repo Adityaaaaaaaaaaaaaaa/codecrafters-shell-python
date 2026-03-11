@@ -11,9 +11,9 @@ def main():
 
     def completer(text, state):
         line = readline.get_line_buffer()
+        options = []
         
         # Determine if we are completing a command or an argument
-        # If there's no space, or only spaces at the start, it's a command
         if " " not in line.lstrip():
             # 1. Start with matching builtins
             options = [b for b in builtins_list if b.startswith(text)]
@@ -33,31 +33,35 @@ def main():
                     except PermissionError:
                         continue
         else:
-            # 3. Filename completion (Current or Nested Directory)
-            options = []
-            
-            # Use rfind to split the text at the last / character
+            # --- FILENAME COMPLETION (Current Directory & Nested Paths) ---
             if "/" in text:
+                # 1. Find the last slash to separate the directory from the search prefix
                 last_slash_idx = text.rfind("/")
-                directory_part = text[:last_slash_idx + 1] # e.g., "path/to/"
-                prefix = text[last_slash_idx + 1:]        # e.g., "f"
-                search_dir = directory_part
+                dir_path = text[: last_slash_idx + 1]  # e.g., 'path/to/'
+                prefix = text[last_slash_idx + 1 :]  # e.g., 'f'
+                search_dir = dir_path
             else:
-                directory_part = ""
+                dir_path = ""
                 prefix = text
                 search_dir = "."
 
             try:
+                # 2. Make sure the directory actually exists before searching
                 if os.path.isdir(search_dir):
                     for filename in os.listdir(search_dir):
+                        # Filter out '.' and '..' to avoid matching parent dirs
+                        if filename in [".", ".."]:
+                            continue
                         if filename.startswith(prefix):
-                            # Combine the directory part with the matching filename
-                            options.append(directory_part + filename)
+                            # 3. Prepend the directory path back onto the result!
+                            options.append(dir_path + filename)
             except Exception:
                 pass
 
-        # Clean up: add trailing space, remove duplicates, and sort
+        # Clean up: remove duplicates and sort
         options = sorted(list(set(options)))
+        
+        # Add the required trailing space to each option
         formatted_options = [opt + " " for opt in options]
 
         if state < len(formatted_options):
