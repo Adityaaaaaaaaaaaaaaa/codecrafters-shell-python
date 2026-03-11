@@ -36,11 +36,14 @@ def main():
             # 3. Filename completion (Current or Nested Directory)
             options = []
             
-            # Split the text into directory path and the prefix to match
+            # Fix: Better handling of directory/prefix split
             if "/" in text:
-                dirname = os.path.dirname(text)
-                prefix = os.path.basename(text)
-                search_dir = dirname if dirname else "/"
+                if text.endswith("/"):
+                    search_dir = text
+                    prefix = ""
+                else:
+                    search_dir = os.path.dirname(text)
+                    prefix = os.path.basename(text)
             else:
                 search_dir = "."
                 prefix = text
@@ -49,11 +52,15 @@ def main():
                 if os.path.isdir(search_dir):
                     for filename in os.listdir(search_dir):
                         if filename.startswith(prefix):
-                            # Reconstruct the path for the suggestion
+                            # Ensure we join the search path and filename correctly
+                            # If search_dir is '.', we just want the filename
                             if search_dir == ".":
                                 options.append(filename)
                             else:
-                                options.append(os.path.join(dirname, filename))
+                                # Reconstruct path: directory + slash + filename
+                                # Using a simple join to avoid double slashes or missing ones
+                                path_to_add = os.path.join(search_dir, filename)
+                                options.append(path_to_add)
             except Exception:
                 pass
 
