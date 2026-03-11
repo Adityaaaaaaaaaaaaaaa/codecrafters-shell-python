@@ -5,11 +5,21 @@ import shlex
 import readline
 
 # Keep track of where the session history started
-# Note: At startup, if no history is loaded, this is 0.
-session_start_index = readline.get_current_history_length()
+session_start_index = 0
 
 def main():
     global session_start_index
+    
+    # --- Load History from HISTFILE on startup ---
+    hist_file_env = os.environ.get("HISTFILE")
+    if hist_file_env and os.path.exists(hist_file_env):
+        try:
+            readline.read_history_file(hist_file_env)
+        except Exception:
+            pass
+    
+    # Set the starting point for this session after loading existing history
+    session_start_index = readline.get_current_history_length()
     
     # --- Autocompletion Setup ---
     # Added "history" to the builtins list
