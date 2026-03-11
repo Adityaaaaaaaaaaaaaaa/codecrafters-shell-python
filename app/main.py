@@ -18,7 +18,7 @@ def main():
         base_command = command_parts[0]
         args = command_parts[1:]
         
-        builtins = ["echo", "exit", "type", "pwd"] 
+        builtins = ["echo", "exit", "type", "pwd", "cd"] 
 
         if base_command == "exit":
             break
@@ -28,6 +28,21 @@ def main():
             
         elif base_command == "pwd":
             print(os.getcwd())
+
+        elif base_command == "cd":
+            if args:
+                path = args[0]
+                # Expand ~ to the user's home directory (useful for later stages)
+                if path == "~":
+                    path = os.path.expanduser("~")
+                
+                if os.path.isdir(path):
+                    os.chdir(path)
+                else:
+                    print(f"cd: {path}: No such file or directory")
+            else:
+                # Standard behavior: cd with no args usually goes home
+                os.chdir(os.path.expanduser("~"))
             
         elif base_command == "type":
             if not args:
