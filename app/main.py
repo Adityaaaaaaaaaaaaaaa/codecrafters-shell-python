@@ -14,8 +14,9 @@ def main():
         if cmd == "exit":
             sys.exit(0)
         elif cmd == "echo":
-            # Handle the specific case for escaped newlines requested by the tester
-            output = " ".join(args).replace("\\n", "\n")
+            # REVISION: Removed manual .replace("\\n", "\n")
+            # shlex.split() already handles backslashes correctly based on quoting rules.
+            output = " ".join(args)
             print(output, file=out_target)
         elif cmd == "pwd":
             print(os.getcwd(), file=out_target)
