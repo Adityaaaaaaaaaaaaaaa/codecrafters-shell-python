@@ -4,7 +4,11 @@ import subprocess
 import shlex
 import readline
 
+# Keep track of where the session history started
+session_start_index = readline.get_current_history_length()
+
 def main():
+    global session_start_index
     
     # --- Autocompletion Setup ---
     # Added "history" to the builtins list
@@ -12,6 +16,7 @@ def main():
 
     def execute_builtin(cmd, args, out_target, err_target, builtins_list):
         """Helper to run builtins with specific targets for redirection/pipes"""
+        global session_start_index
         if cmd == "exit":
             sys.exit(0)
         elif cmd == "echo":
@@ -57,6 +62,8 @@ def main():
                                 cmd_line = line.strip()
                                 if cmd_line:
                                     readline.add_history(cmd_line)
+                        # Reset session start so we don't 'append' loaded commands later
+                        session_start_index = readline.get_current_history_length()
                     except FileNotFoundError:
                         print(f"history: {hist_file}: No such file or directory", file=err_target)
                 return 
@@ -77,6 +84,24 @@ def main():
                         print(f"history: {hist_file}: {e}", file=err_target)
                 return
             
+            # --- Handle history -a <path> ---
+            elif args and args[0] == "-a":
+                if len(args) > 1:
+                    hist_file = args[1]
+                    current_len = readline.get_current_history_length()
+                    try:
+                        with open(hist_file, 'a') as f:
+                            # Append only commands added since shell start or last -a
+                            for i in range(session_start_index + 1, current_len + 1):
+                                item = readline.get_history_item(i)
+                                if item:
+                                    f.write(item + "\n")
+                        # Update index so next -a only grabs brand new commands
+                        session_start_index = current_len
+                    except Exception as e:
+                        print(f"history: {hist_file}: {e}", file=err_target)
+                return
+
             # Fetch and display the command history from the readline buffer
             total_history = readline.get_current_history_length()
             
@@ -185,7 +210,9 @@ def main():
         # readline handles the prompt and input automatically
         try:
             command = input("$ ")
-            # REVISION: Removed manual add_history to avoid duplication
+            # Manually add to history so it's visible to history -a
+            if command.strip():
+                readline.add_history(command)
         except EOFError:
             break
 
