@@ -56,6 +56,13 @@ def main():
             redirect_type = 2
             mode = "w"
             args = args[:idx] + args[idx + 2:]
+        elif "2>>" in args:
+            # Handle standard error append redirection
+            idx = args.index("2>>")
+            redirect_file = args[idx + 1]
+            redirect_type = 2
+            mode = "a"
+            args = args[:idx] + args[idx + 2:]
 
         # Setup targets
         out_target = sys.stdout
