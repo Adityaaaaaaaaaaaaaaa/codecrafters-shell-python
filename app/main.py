@@ -31,31 +31,37 @@ def main():
         builtins = ["echo", "exit", "type", "pwd", "cd"] 
 
         redirect_file = None
+        redirect_type = None # Track if it's stdout (1) or stderr (2)
+
         if ">" in args or "1>" in args:
             # Find which operator was used
             op = ">" if ">" in args else "1>"
             idx = args.index(op)
-            
-            # The file path is the argument after the operator
             redirect_file = args[idx + 1]
-            
-            # Remove the operator and filename from the actual arguments
+            redirect_type = 1
+            args = args[:idx] + args[idx + 2:]
+        elif "2>" in args:
+            idx = args.index("2>")
+            redirect_file = args[idx + 1]
+            redirect_type = 2
             args = args[:idx] + args[idx + 2:]
 
-        # Setup the output target (either a file or the standard screen)
+        # Setup targets
         out_target = sys.stdout
+        err_target = sys.stderr
         f = None
         
         if redirect_file:
-            # Create directories if they don't exist (e.g. /tmp/foo/bar.txt)
             if os.path.dirname(redirect_file):
                 os.makedirs(os.path.dirname(redirect_file), exist_ok=True)
-            # Open the file for writing ('w' overwrites)
             f = open(redirect_file, "w")
-            out_target = f
+            if redirect_type == 1:
+                out_target = f
+            else:
+                err_target = f
 
         if base_command == "exit":
-            if f: f.close() # Clean up before exit
+            if f: f.close() 
             break
         
         elif base_command == "echo":
@@ -74,7 +80,8 @@ def main():
                 if os.path.isdir(path):
                     os.chdir(path)
                 else:
-                    print(f"cd: {path}: No such file or directory")
+                    # Errors go to err_target
+                    print(f"cd: {path}: No such file or directory", file=err_target)
             else:
                 # Standard behavior: cd with no args usually goes home
                 os.chdir(os.path.expanduser("~"))
@@ -89,7 +96,6 @@ def main():
                 print(f"{type_command} is a shell builtin", file=out_target)
             
             else:
-                # PATH search logic
                 path_env = os.environ.get("PATH", "")
                 paths = path_env.split(os.pathsep)
                 found = False
@@ -106,7 +112,7 @@ def main():
                     if found: break
                 
                 if not found:
-                    print(f"{type_command}: not found", file=out_target)
+                    print(f"{type_command}: not found", file=err_target)
         else:
             # Handle External Programs
             path_env = os.environ.get("PATH", "")
@@ -123,11 +129,10 @@ def main():
                 if found_executable: break
             
             if found_executable:
-                # 4. shlex gave us the args correctly parsed even with spaces
-                # Pass out_target to stdout to handle redirection
-                subprocess.run([base_command] + args, executable=found_executable, stdout=out_target)
+                # Redirect stdout and stderr accordingly
+                subprocess.run([base_command] + args, executable=found_executable, stdout=out_target, stderr=err_target)
             else:
-                print(f"{base_command}: command not found")
+                print(f"{base_command}: command not found", file=err_target)
 
         # Always close the file if we opened one for this command
         if f:
