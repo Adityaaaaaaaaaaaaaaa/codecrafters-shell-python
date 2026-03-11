@@ -33,13 +33,27 @@ def main():
                     except PermissionError:
                         continue
         else:
-            # 3. Filename completion (Current Directory)
+            # 3. Filename completion (Current or Nested Directory)
             options = []
+            
+            # Split the text into directory path and the prefix to match
+            if "/" in text:
+                dirname = os.path.dirname(text)
+                prefix = os.path.basename(text)
+                search_dir = dirname if dirname else "/"
+            else:
+                search_dir = "."
+                prefix = text
+
             try:
-                # Search current working directory
-                for filename in os.listdir('.'):
-                    if filename.startswith(text):
-                        options.append(filename)
+                if os.path.isdir(search_dir):
+                    for filename in os.listdir(search_dir):
+                        if filename.startswith(prefix):
+                            # Reconstruct the path for the suggestion
+                            if search_dir == ".":
+                                options.append(filename)
+                            else:
+                                options.append(os.path.join(dirname, filename))
             except Exception:
                 pass
 
