@@ -16,7 +16,10 @@ def main():
         # Determine if we are completing a command or an argument
         if " " not in line.lstrip():
             # 1. Command matches
-            options = [b for b in builtins_list if b.startswith(text)]
+            # Add matching builtins
+            for b in builtins_list:
+                if b.startswith(text):
+                    options.append(b)
 
             # 2. Search for executables in PATH
             path_env = os.environ.get("PATH", "")
@@ -32,6 +35,14 @@ def main():
                                     options.append(filename)
                     except PermissionError:
                         continue
+            
+            # UNIQUE FIX: Sort and unique first
+            options = sorted(list(set(options)))
+            
+            # If there is only ONE match, add a trailing space
+            if len(options) == 1:
+                options = [options[0] + " "]
+                
         else:
             # 2. Filename completion (Nested & Current)
             if "/" in text:
@@ -64,8 +75,8 @@ def main():
             except Exception:
                 pass
 
-        # Sort and unique
-        options = sorted(list(set(options)))
+            # Sort and unique for filenames
+            options = sorted(list(set(options)))
 
         if state < len(options):
             return options[state]
