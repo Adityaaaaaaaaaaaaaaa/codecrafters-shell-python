@@ -64,7 +64,7 @@ def main():
 
             for path in paths:
                 full_path = os.path.join(path, base_command)
-                for ext in ["", ".exe"]:
+                for ext in ["", ".exe", ".bat", ".cmd"]:
                     actual_path = full_path + ext
                     if os.path.isfile(actual_path) and os.access(actual_path, os.X_OK):
                         found_executable = actual_path
@@ -72,11 +72,10 @@ def main():
                 if found_executable: break
             
             if found_executable:
-                # Pass the full found path and the original args
-                subprocess.run([found_executable] + args)
+                # FIX: Use base_command for Arg #0, but use found_executable for the 'executable' path
+                subprocess.run([base_command] + args, executable=found_executable)
             else:
                 print(f"{base_command}: command not found")
-
 
 if __name__ == "__main__":
     main()
