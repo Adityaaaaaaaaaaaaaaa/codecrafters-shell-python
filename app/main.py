@@ -48,7 +48,20 @@ def main():
             out_target.flush()
         elif cmd == "history":
             # Fetch and display the command history from the readline buffer
-            for i in range(1, readline.get_current_history_length() + 1):
+            total_history = readline.get_current_history_length()
+            
+            # Check if a limit <n> was provided
+            start_index = 1
+            if args:
+                try:
+                    n = int(args[0])
+                    # Calculate starting point to show only last 'n' entries
+                    start_index = max(1, total_history - n + 1)
+                except ValueError:
+                    # If it's not a number, we can default to showing all or handle error
+                    pass
+
+            for i in range(start_index, total_history + 1):
                 history_item = readline.get_history_item(i)
                 # Format with right-aligned index
                 print(f"{i:>5}  {history_item}", file=out_target)
