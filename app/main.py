@@ -30,14 +30,39 @@ def main():
         
         builtins = ["echo", "exit", "type", "pwd", "cd"] 
 
+        redirect_file = None
+        if ">" in args or "1>" in args:
+            # Find which operator was used
+            op = ">" if ">" in args else "1>"
+            idx = args.index(op)
+            
+            # The file path is the argument after the operator
+            redirect_file = args[idx + 1]
+            
+            # Remove the operator and filename from the actual arguments
+            args = args[:idx] + args[idx + 2:]
+
+        # Setup the output target (either a file or the standard screen)
+        out_target = sys.stdout
+        f = None
+        
+        if redirect_file:
+            # Create directories if they don't exist (e.g. /tmp/foo/bar.txt)
+            if os.path.dirname(redirect_file):
+                os.makedirs(os.path.dirname(redirect_file), exist_ok=True)
+            # Open the file for writing ('w' overwrites)
+            f = open(redirect_file, "w")
+            out_target = f
+
         if base_command == "exit":
+            if f: f.close() # Clean up before exit
             break
         
         elif base_command == "echo":
-            print(" ".join(args))
+            print(" ".join(args), file=out_target)
             
         elif base_command == "pwd":
-            print(os.getcwd())
+            print(os.getcwd(), file=out_target)
 
         elif base_command == "cd":
             if args:
@@ -56,11 +81,12 @@ def main():
             
         elif base_command == "type":
             if not args:
+                if f: f.close()
                 continue
             type_command = args[0]
 
             if type_command in builtins:
-                print(f"{type_command} is a shell builtin")
+                print(f"{type_command} is a shell builtin", file=out_target)
             
             else:
                 # PATH search logic
@@ -74,13 +100,13 @@ def main():
                     for ext in ["", ".exe"]:
                         actual_path = full_path + ext
                         if os.path.isfile(actual_path) and os.access(actual_path, os.X_OK):
-                            print(f"{type_command} is {actual_path}")
+                            print(f"{type_command} is {actual_path}", file=out_target)
                             found = True
                             break
                     if found: break
                 
                 if not found:
-                    print(f"{type_command}: not found")
+                    print(f"{type_command}: not found", file=out_target)
         else:
             # Handle External Programs
             path_env = os.environ.get("PATH", "")
@@ -98,9 +124,14 @@ def main():
             
             if found_executable:
                 # 4. shlex gave us the args correctly parsed even with spaces
-                subprocess.run([base_command] + args, executable=found_executable)
+                # Pass out_target to stdout to handle redirection
+                subprocess.run([base_command] + args, executable=found_executable, stdout=out_target)
             else:
                 print(f"{base_command}: command not found")
+
+        # Always close the file if we opened one for this command
+        if f:
+            f.close()
 
 if __name__ == "__main__":
     main()
