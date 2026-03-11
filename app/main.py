@@ -7,12 +7,33 @@ import readline # Added for Tab Autocompletion
 def main():
     
     # --- Autocompletion Setup ---
-    # List of builtins with a trailing space as requested
     builtins_list = ["echo ", "exit ", "type ", "pwd ", "cd "]
 
     def completer(text, state):
-        # Find all builtins that start with the text the user typed
+        # 1. Start with matching builtins
         options = [b for b in builtins_list if b.startswith(text)]
+
+        # 2. Search for executables in PATH
+        path_env = os.environ.get("PATH", "")
+        paths = path_env.split(os.pathsep)
+        
+        for path in paths:
+            # Gracefully handle directories that don't exist
+            if os.path.isdir(path):
+                try:
+                    for filename in os.listdir(path):
+                        if filename.startswith(text):
+                            full_path = os.path.join(path, filename)
+                            # Check if it's a file and we have permission to execute it
+                            if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+                                # Add with a trailing space as required
+                                options.append(filename + " ")
+                except PermissionError:
+                    continue
+        
+        # Remove duplicates and sort for consistency
+        options = sorted(list(set(options)))
+
         if state < len(options):
             return options[state]
         else:
