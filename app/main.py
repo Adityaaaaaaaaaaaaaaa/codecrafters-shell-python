@@ -185,9 +185,7 @@ def main():
         # readline handles the prompt and input automatically
         try:
             command = input("$ ")
-            # Manually adding to history so it's available for 'history -w' immediately
-            if command.strip():
-                readline.add_history(command)
+            # REVISION: Removed manual add_history to avoid duplication
         except EOFError:
             break
 
