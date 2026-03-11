@@ -47,6 +47,20 @@ def main():
                     print(f"{cmd_to_check}: not found", file=err_target)
             out_target.flush()
         elif cmd == "history":
+            # --- Handle history -r <path> ---
+            if args and args[0] == "-r":
+                if len(args) > 1:
+                    hist_file = args[1]
+                    try:
+                        with open(hist_file, 'r') as f:
+                            for line in f:
+                                cmd_line = line.strip()
+                                if cmd_line:
+                                    readline.add_history(cmd_line)
+                    except FileNotFoundError:
+                        print(f"history: {hist_file}: No such file or directory", file=err_target)
+                return # history -r usually doesn't print the history immediately
+            
             # Fetch and display the command history from the readline buffer
             total_history = readline.get_current_history_length()
             
