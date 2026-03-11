@@ -35,7 +35,7 @@ def main():
             else:
                 # PATH search logic
                 path_env = os.environ.get("PATH", "")
-                paths = path_env.split(":")
+                paths = path_env.split(os.pathsep)
                 found = False
 
                 for path in paths:
@@ -51,7 +51,7 @@ def main():
         else:
             # Handle External Programs
             path_env = os.environ.get("PATH", "")
-            paths = path_env.split(":")
+            paths = path_env.split(os.pathsep)
             found_executable = None
 
             for path in paths:
