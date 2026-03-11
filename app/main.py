@@ -32,6 +32,7 @@ def main():
 
         redirect_file = None
         redirect_type = None # Track if it's stdout (1) or stderr (2)
+        mode = "w" # Default to overwrite
 
         if ">" in args or "1>" in args:
             # Find which operator was used
@@ -39,11 +40,21 @@ def main():
             idx = args.index(op)
             redirect_file = args[idx + 1]
             redirect_type = 1
+            mode = "w"
+            args = args[:idx] + args[idx + 2:]
+        elif ">>" in args or "1>>" in args:
+            # Handle append redirection
+            op = ">>" if ">>" in args else "1>>"
+            idx = args.index(op)
+            redirect_file = args[idx + 1]
+            redirect_type = 1
+            mode = "a"
             args = args[:idx] + args[idx + 2:]
         elif "2>" in args:
             idx = args.index("2>")
             redirect_file = args[idx + 1]
             redirect_type = 2
+            mode = "w"
             args = args[:idx] + args[idx + 2:]
 
         # Setup targets
@@ -54,7 +65,8 @@ def main():
         if redirect_file:
             if os.path.dirname(redirect_file):
                 os.makedirs(os.path.dirname(redirect_file), exist_ok=True)
-            f = open(redirect_file, "w")
+            # Use the determined mode ('w' or 'a')
+            f = open(redirect_file, mode)
             if redirect_type == 1:
                 out_target = f
             else:
