@@ -18,19 +18,21 @@ def main():
         base_command = command_parts[0]
         args = command_parts[1:]
         
-        if command == "exit":
+        builtins = ["echo", "exit", "type", "pwd"] 
+
+        if base_command == "exit":
             break
         
-        elif command.startswith("echo "):
-            print(command[5:]) #print whatever the fuck is after echo<space>
+        elif base_command == "echo":
+            print(" ".join(args))
             
-        elif command == "pwd":
+        elif base_command == "pwd":
             print(os.getcwd())
             
-        elif command.startswith("type "):
-            type_command = command[5:].strip() #whatever the fuck is after type<space>
-
-            builtins = ["echo", "exit", "type", "pwd"] # Check if the specific command is a built-in
+        elif base_command == "type":
+            if not args:
+                continue
+            type_command = args[0]
 
             if type_command in builtins:
                 print(f"{type_command} is a shell builtin")
@@ -43,11 +45,14 @@ def main():
 
                 for path in paths:
                     full_path = os.path.join(path, type_command)
-                    # Check if file exists and is executable
-                    if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
-                        print(f"{type_command} is {full_path}")
-                        found = True
-                        break
+                    # Check for file or file.exe
+                    for ext in ["", ".exe"]:
+                        actual_path = full_path + ext
+                        if os.path.isfile(actual_path) and os.access(actual_path, os.X_OK):
+                            print(f"{type_command} is {actual_path}")
+                            found = True
+                            break
+                    if found: break
                 
                 if not found:
                     print(f"{type_command}: not found")
@@ -59,16 +64,18 @@ def main():
 
             for path in paths:
                 full_path = os.path.join(path, base_command)
-                if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
-                    found_executable = full_path
-                    break
+                for ext in ["", ".exe"]:
+                    actual_path = full_path + ext
+                    if os.path.isfile(actual_path) and os.access(actual_path, os.X_OK):
+                        found_executable = actual_path
+                        break
+                if found_executable: break
             
             if found_executable:
-                # Run the external program with arguments
-                # base_command is Arg #0, args are Arg #1, #2...
-                subprocess.run([base_command] + args)
+                # Pass the full found path and the original args
+                subprocess.run([found_executable] + args)
             else:
-                print(f"{command}: command not found")
+                print(f"{base_command}: command not found")
 
 
 if __name__ == "__main__":
