@@ -99,6 +99,30 @@ def main():
             command = input("$ ")
         except EOFError:
             break
+
+        if not command.strip():
+            continue
+
+        # --- Pipeline Handling ---
+        if "|" in command:
+            parts = command.split("|", 1)
+            left_cmd = shlex.split(parts[0].strip())
+            right_cmd = shlex.split(parts[1].strip())
+
+            try:
+                # Start first process, piping its output
+                p1 = subprocess.Popen(left_cmd, stdout=subprocess.PIPE)
+                # Start second process, using first process's output as its input
+                p2 = subprocess.Popen(right_cmd, stdin=p1.stdout)
+                
+                # Allow p1 to receive a SIGPIPE if p2 exits
+                if p1.stdout:
+                    p1.stdout.close()
+                
+                p2.communicate()
+            except Exception as e:
+                print(f"shell: {e}")
+            continue
         
         # 2. Use shlex.split instead of command.split()
         # This preserves spaces inside ' ' and ignores empty quotes ''
