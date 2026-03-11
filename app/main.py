@@ -1,6 +1,7 @@
 import sys
 import os
 import subprocess # run external programs
+import shlex
 
 
 def main():
@@ -11,7 +12,16 @@ def main():
         command = input()
         
         # Split the command into parts to handle arguments
-        command_parts = command.split()
+        #command_parts = command.split()
+        
+        # 2. Use shlex.split instead of command.split()
+        # This preserves spaces inside ' ' and ignores empty quotes ''
+        try:
+            command_parts = shlex.split(command)
+        except ValueError as e:
+            print(f"shell: {e}")
+            continue
+
         if not command_parts:
             continue
             
@@ -87,7 +97,7 @@ def main():
                 if found_executable: break
             
             if found_executable:
-                # FIX: Use base_command for Arg #0, but use found_executable for the 'executable' path
+                # 4. shlex gave us the args correctly parsed even with spaces
                 subprocess.run([base_command] + args, executable=found_executable)
             else:
                 print(f"{base_command}: command not found")
